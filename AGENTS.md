@@ -70,3 +70,5 @@ sections below. If two rules seem to disagree, stop and ask me.
   `uv run pytest`. One test per behavior, named for the behavior. (checks.py
   is gone: the checks are now tests.)
 - When something breaks, show me the full error before changing anything.
+- I decide the test cases and their answers. Never change an expected answer to
+  make a test pass.

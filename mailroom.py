@@ -48,6 +48,27 @@ def next_send(run_date):
     return first + timedelta(days=days_to_monday)
 
 
+SUBJECT_MAX = 50
+
+
+def check_subject(issue_text):
+    problems = []
+    subject = None
+    for line in issue_text.splitlines():
+        if line.startswith("Subject:"):
+            subject = line[len("Subject:"):].strip()
+            break
+    if subject is None:
+        problems.append("Subject line is missing.")
+    elif subject == "":
+        problems.append("Subject is empty.")
+    elif len(subject) > SUBJECT_MAX:
+        problems.append(
+            "Subject is " + str(len(subject)) + " characters; the limit is " + str(SUBJECT_MAX) + "."
+        )
+    return problems
+
+
 # The command line is the only place that reads today's date.
 def get_run_date(args):
     if "--run-date" in args:

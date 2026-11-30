@@ -1,0 +1,43 @@
+from mailroom import check_subject
+
+
+def make_issue(subject_line):
+    return subject_line + "\nPreview: A short preview.\n\nHi {{first_name}},\n"
+
+
+def test_short_subject_has_no_problems():
+    subject = "The Steep Club opens Monday"
+    assert len(subject) == 27
+    assert check_subject(make_issue("Subject: " + subject)) == []
+
+
+def test_subject_of_exactly_50_characters_has_no_problems():
+    subject = "Your Steep Club box ships on Monday with new teas."
+    assert len(subject) == 50
+    assert check_subject(make_issue("Subject: " + subject)) == []
+
+
+def test_subject_of_51_characters_is_too_long():
+    subject = "Your Steep Club box ships on Monday with fresh teas"
+    assert len(subject) == 51
+    assert check_subject(make_issue("Subject: " + subject)) == [
+        "Subject is 51 characters; the limit is 50."
+    ]
+
+
+def test_empty_subject_is_one_problem():
+    assert check_subject(make_issue("Subject:")) == ["Subject is empty."]
+
+
+def test_subject_of_only_spaces_is_empty():
+    assert check_subject(make_issue("Subject:     ")) == ["Subject is empty."]
+
+
+def test_missing_subject_line_is_one_problem():
+    issue = "Preview: A short preview.\n\nHi {{first_name}},\n"
+    assert check_subject(issue) == ["Subject line is missing."]
+
+
+def test_issue_01_subject_has_no_problems():
+    text = open("issues/issue-01.md", encoding="utf-8").read()
+    assert check_subject(text) == []
