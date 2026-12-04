@@ -21,6 +21,8 @@ def check_preview(issue: Issue) -> list[str]:
         return ["Preview line is missing."]
     if len(issue.preview) > PREVIEW_MAX:
         return [f"Preview is {len(issue.preview)} characters; the limit is {PREVIEW_MAX}."]
+    if issue.subject and issue.subject.casefold() in issue.preview.casefold():
+        return ["Preview repeats the subject."]
     return []
 
 
