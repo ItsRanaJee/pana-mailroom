@@ -79,3 +79,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - One module per job. Only the commands module prints.
 - Every function has type hints, and pyright must be clean.
 - Pass Subscriber and Issue objects around, never raw rows or raw text.
+- Data from outside goes through the model before any code uses it.

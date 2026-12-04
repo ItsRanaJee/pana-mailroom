@@ -6,8 +6,9 @@ from datetime import date
 
 from mailroom.checks import check_issue
 from mailroom.issue import Issue
+from mailroom.reader import read_results, read_subscribers
 from mailroom.schedule import next_send
-from mailroom.subscribers import count_by_group, count_joined_since, read_subscribers
+from mailroom.subscribers import count_by_group, count_joined_since
 
 
 # The command line is the only place that reads today's date.
@@ -32,6 +33,14 @@ def main() -> None:
             print("Total:", len(subscribers))
             for group, count in count_by_group(subscribers).items():
                 print(f"{group}: {count}")
+
+    if command == "import":
+        for result in read_results(args[1]):
+            if result.problems:
+                reasons = "; ".join(f"{p.field}: {p.message}" for p in result.problems)
+                print(f"row {result.row} {result.name}: rejected ({reasons})")
+            else:
+                print(f"row {result.row} {result.name}: accepted")
 
     if command == "next-send":
         print("Next send:", next_send(get_run_date(args)))

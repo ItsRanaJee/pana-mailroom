@@ -1,35 +1,24 @@
-"""Reading and counting subscribers."""
+"""The Subscriber model, and counting subscribers."""
 
-from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
-@dataclass
-class Subscriber:
-    first_name: str
+class Subscriber(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    first_name: str = Field(min_length=1)
     last_name: str
-    email: str
-    group: str
+    email: EmailStr
+    group: Literal["learners", "builders", "leaders"]
     joined_on: date
-    consent: str
+    consent: str = Field(min_length=1)
 
     @property
     def full_name(self) -> str:
-        return self.first_name + " " + self.last_name
-
-
-def read_subscribers(path: str) -> list[Subscriber]:
-    with open(path, encoding="utf-8-sig") as file:
-        lines = file.read().splitlines()
-    subscribers: list[Subscriber] = []
-    for line in lines[1:]:
-        if line.strip() == "":
-            continue
-        first_name, last_name, email, group, joined_on, consent = line.split(",")
-        subscribers.append(
-            Subscriber(first_name, last_name, email, group, date.fromisoformat(joined_on), consent)
-        )
-    return subscribers
+        return f"{self.first_name} {self.last_name}"
 
 
 def count_by_group(subscribers: list[Subscriber]) -> dict[str, int]:

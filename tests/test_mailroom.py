@@ -1,7 +1,8 @@
 from datetime import date
 
+from mailroom.reader import read_subscribers
 from mailroom.schedule import next_send
-from mailroom.subscribers import Subscriber, count_by_group, count_joined_since, read_subscribers
+from mailroom.subscribers import Subscriber, count_by_group, count_joined_since
 
 SUBSCRIBERS = "data/subscribers.csv"
 
@@ -40,5 +41,8 @@ def test_the_30_day_count_takes_the_run_date_as_a_date() -> None:
 
 
 def test_full_name_joins_first_and_last_name() -> None:
-    ayesha = Subscriber("Ayesha", "Khan", "ayesha.khan@example.com", "learners", date(2026, 9, 10), "form")
+    ayesha = Subscriber(
+        first_name="Ayesha", last_name="Khan", email="ayesha.khan@example.com",
+        group="learners", joined_on=date(2026, 9, 10), consent="form",
+    )
     assert ayesha.full_name == "Ayesha Khan"
