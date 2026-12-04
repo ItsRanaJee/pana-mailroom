@@ -7,6 +7,7 @@ An issue file must:
    the subject.
 3. Greet the reader with `{{first_name}}`.
 4. Have exactly one main link, written as `[Button text](https://...)`.
+   An `http://` link counts as a link, and is a problem of its own.
 5. End with a sign-off, then this two-line footer as plain text:
    - a line that starts `You're getting this because`
    - a line that contains `Unsubscribe: {{unsubscribe_url}}`

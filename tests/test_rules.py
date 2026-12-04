@@ -77,8 +77,19 @@ def test_no_link_is_one_problem() -> None:
 
 
 def test_a_link_starting_http_still_counts_as_a_link() -> None:
+    # It counts, so no "Found 0 links". Since Step 24 it is a problem of its own.
     http_link = "[Join](http://kettlebird.example/steep-club)\n\n"
-    assert check_links(make_issue(link=http_link)) == []
+    assert check_links(make_issue(link=http_link)) == [
+        "Link must use https: http://kettlebird.example/steep-club"
+    ]
+
+
+def test_two_links_one_of_them_http_is_two_problems() -> None:
+    two = LINK + "[Join](http://kettlebird.example/steep-club)\n\n"
+    assert check_links(make_issue(link=two)) == [
+        "Found 2 links; expected exactly one.",
+        "Link must use https: http://kettlebird.example/steep-club",
+    ]
 
 
 def test_placeholders_are_not_links() -> None:

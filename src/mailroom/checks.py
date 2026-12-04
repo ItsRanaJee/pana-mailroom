@@ -33,9 +33,11 @@ def check_greeting(issue: Issue) -> list[str]:
 
 
 def check_links(issue: Issue) -> list[str]:
-    if len(issue.links) == 1:
-        return []
-    return [f"Found {len(issue.links)} links; expected exactly one."]
+    problems: list[str] = []
+    if len(issue.links) != 1:
+        problems.append(f"Found {len(issue.links)} links; expected exactly one.")
+    problems.extend(f"Link must use https: {link}" for link in issue.links if link.startswith("http://"))
+    return problems
 
 
 def check_footer(issue: Issue) -> list[str]:
