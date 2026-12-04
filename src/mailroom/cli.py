@@ -17,6 +17,7 @@ from mailroom.errors import InputError, SendError
 from mailroom.issue import Issue
 from mailroom.plan import Plan, PlannedEmail, build_plan, check_plan, fill, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
+from mailroom.report import failures, read_results_file, sent_by_group, write_results
 from mailroom.retry import idempotency_key, with_retry
 from mailroom.schedule import next_send
 from mailroom.sender import get_email, make_async_client, make_client, require_practice_address, send_email, send_email_async, settings
@@ -58,6 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
     send.add_argument("--outbox", default="outbox")
     send.add_argument("--latency", type=float, default=0, help="seconds to wait before each request")
     send.add_argument("--at-once", type=positive, default=1, help="how many requests may run at once")
+
+    summary = commands.add_parser("report", help="summarise the last send")
+    summary.add_argument("--outbox", default="outbox")
 
     one = commands.add_parser("send-one", help="send an issue to one practice address")
     one.add_argument("issue")
@@ -122,9 +126,10 @@ def run_send(args: argparse.Namespace, run_date: date) -> int:
     start = time.perf_counter()
     results = asyncio.run(deliver(plan, args.at_once, args.latency))
     seconds = time.perf_counter() - start
-    failed = [r for r in results if r.status == "failed"]
-    print(f"Sent {len(results) - len(failed)} of {len(results)} emails in {seconds:.1f} seconds.")
-    return report([f"failed: {r.to}: {r.error}" for r in failed])
+    path = write_results(results, args.outbox)
+    failed = failures(results)
+    print(f"Sent {len(results) - len(failed)} of {len(results)} emails in {seconds:.1f} seconds. Results in {path}.")
+    return report(failed)
 
 
 def run_send_one(args: argparse.Namespace) -> int:
@@ -155,6 +160,14 @@ def run(args: argparse.Namespace, run_date: date) -> int:
 
     if args.command == "send":
         return run_send(args, run_date)
+    if args.command == "report":
+        results = read_results_file(args.outbox)
+        for group, count in sent_by_group(results).items():
+            print(f"{group}: {count} sent")
+        failed = failures(results)
+        if not failed:
+            print("No failures.")
+        return report(failed)
 
     if args.command == "subscribers":
         good, problems = load_subscribers(SUBSCRIBERS, run_date, args.strict)

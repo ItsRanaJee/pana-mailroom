@@ -89,3 +89,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - Retry only what can succeed later, and every send has an idempotency key.
 - Mailroom sends with httpx, not the vendor SDK: we see and handle every status
   ourselves (see docs/sdk-notes.md).
+- Every change goes on a branch and arrives as a pull request.
