@@ -12,9 +12,10 @@ from pathlib import Path
 from mailroom.checks import check_issue
 from mailroom.errors import InputError
 from mailroom.issue import Issue
-from mailroom.plan import Plan, build_plan, check_plan, read_plan, write_plan
+from mailroom.plan import Plan, build_plan, check_plan, fill, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
 from mailroom.schedule import next_send
+from mailroom.sender import get_email, make_client, require_practice_address, send_email, settings
 from mailroom.subscribers import count_by_group, count_joined_since
 
 SUBSCRIBERS = "data/subscribers.csv"
@@ -44,6 +45,10 @@ def build_parser() -> argparse.ArgumentParser:
     send.add_argument("--dry-run", action="store_true", help="write outbox/plan.json and send nothing")
     send.add_argument("--from-plan", action="store_true", help="read the plan back and check it again")
     send.add_argument("--outbox", default="outbox")
+
+    one = commands.add_parser("send-one", help="send an issue to one practice address")
+    one.add_argument("issue")
+    one.add_argument("--to", required=True)
     return parser
 
 
@@ -86,7 +91,25 @@ def run_send(args: argparse.Namespace, run_date: date) -> int:
     raise InputError("Only --dry-run is built so far.")
 
 
+def run_send_one(args: argparse.Namespace) -> int:
+    require_practice_address(args.to)
+    issue = Issue.from_file(args.issue)
+    found = check_issue(issue)
+    if found:
+        return report(found)
+    url, key = settings()
+    with make_client(url, key) as client:
+        status, email_id = send_email(client, args.to, issue.subject or "", fill(issue, "there"))
+        print(f"Sent: status {status}, id {email_id}")
+        email = get_email(client, email_id)
+        print(f"Server status: {email.get('last_event')}, created {email.get('created_at')}")
+    return 0
+
+
 def run(args: argparse.Namespace, run_date: date) -> int:
+    if args.command == "send-one":
+        return run_send_one(args)
+
     if args.command == "send":
         return run_send(args, run_date)
 
