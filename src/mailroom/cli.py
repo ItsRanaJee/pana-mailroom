@@ -7,10 +7,12 @@ import argparse
 import io
 import sys
 from datetime import date
+from pathlib import Path
 
 from mailroom.checks import check_issue
 from mailroom.errors import InputError
 from mailroom.issue import Issue
+from mailroom.plan import Plan, build_plan, check_plan, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
 from mailroom.schedule import next_send
 from mailroom.subscribers import count_by_group, count_joined_since
@@ -36,6 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("check", help="check an issue against the rules")
     check.add_argument("issue")
+
+    send = commands.add_parser("send", parents=[run_date], help="send an issue to every subscriber")
+    send.add_argument("issue", nargs="?")
+    send.add_argument("--dry-run", action="store_true", help="write outbox/plan.json and send nothing")
+    send.add_argument("--from-plan", action="store_true", help="read the plan back and check it again")
+    send.add_argument("--outbox", default="outbox")
     return parser
 
 
@@ -45,7 +53,43 @@ def report(lines: list[str]) -> int:
     return 1 if lines else 0
 
 
+def make_plan(args: argparse.Namespace, run_date: date) -> tuple[Plan | None, list[str]]:
+    """The plan to send, or the problems that stop it."""
+    if args.from_plan:
+        plan = read_plan(args.outbox)
+    else:
+        if args.issue is None:
+            raise InputError("Name an issue file, or use --from-plan.")
+        issue = Issue.from_file(args.issue)
+        found = check_issue(issue)
+        if found:
+            return None, found
+        subscribers, bad_rows = load_subscribers(SUBSCRIBERS, run_date)
+        if bad_rows:
+            return None, [str(p) for p in bad_rows]
+        plan = build_plan(issue, Path(args.issue).stem, subscribers, run_date)
+    found = check_plan(plan)
+    return (None, found) if found else (plan, [])
+
+
+def run_send(args: argparse.Namespace, run_date: date) -> int:
+    plan, problems = make_plan(args, run_date)
+    if plan is None:
+        return report(problems)
+    if args.dry_run:
+        if args.from_plan:
+            print(f"OK: the plan has {len(plan.emails)} emails and passes the checks.")
+        else:
+            path = write_plan(plan, args.outbox)
+            print(f"Dry run: {len(plan.emails)} emails written to {path}. Nothing was sent.")
+        return 0
+    raise InputError("Only --dry-run is built so far.")
+
+
 def run(args: argparse.Namespace, run_date: date) -> int:
+    if args.command == "send":
+        return run_send(args, run_date)
+
     if args.command == "subscribers":
         good, problems = load_subscribers(SUBSCRIBERS, run_date, args.strict)
         if args.strict and problems:

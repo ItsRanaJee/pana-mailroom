@@ -82,3 +82,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - Data from outside goes through the model before any code uses it.
 - The model checks the shape. Our own rules check the meaning.
 - Report every problem with its row. No traceback for a user's mistake.
+- JSON read from a file is outside data: it goes through a model too.
