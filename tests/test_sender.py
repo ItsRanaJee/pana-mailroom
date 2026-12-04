@@ -5,8 +5,8 @@ import json
 import httpx
 import pytest
 
-from mailroom.errors import InputError
-from mailroom.sender import make_client, send_email, settings
+from mailroom.errors import InputError, SendError
+from mailroom.sender import get_email, make_client, send_email, settings
 
 URL = "http://localhost:4000"
 
@@ -50,3 +50,41 @@ def test_refuses_other_recipients_before_any_request(address: str) -> None:
 
     with make_client(URL, "k", httpx.MockTransport(never)) as client, pytest.raises(InputError):
         send_email(client, address, "Hi", "Body")
+
+
+def failing(status: int, message: str) -> tuple[httpx.MockTransport, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json={"statusCode": status, "name": "error", "message": message})
+
+    return httpx.MockTransport(answer), seen
+
+
+def test_422_shows_the_servers_message_and_is_not_retried() -> None:
+    transport, seen = failing(422, "Missing required field: subject")
+    with make_client(URL, "k", transport) as client, pytest.raises(SendError, match="Missing required field: subject"):
+        send_email(client, "delivered@resend.dev", "", "Body")
+    assert len(seen) == 1
+
+
+def test_404_says_the_id_is_unknown() -> None:
+    transport, _ = failing(404, "Email not found")
+    with make_client(URL, "k", transport) as client, pytest.raises(SendError, match="does not know that id"):
+        get_email(client, "does-not-exist")
+
+
+def test_401_says_to_check_the_key_and_is_not_retried() -> None:
+    transport, seen = failing(401, "API key is invalid")
+    with make_client(URL, "wrong", transport) as client, pytest.raises(SendError, match="check RESEND_API_KEY"):
+        send_email(client, "delivered@resend.dev", "Hi", "Body")
+    assert len(seen) == 1
+
+
+def test_no_connection_says_how_to_start_the_server() -> None:
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    with make_client(URL, "k", httpx.MockTransport(refused)) as client, pytest.raises(SendError, match="npx emulate"):
+        send_email(client, "delivered@resend.dev", "Hi", "Body")

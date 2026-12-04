@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from mailroom.checks import check_issue
-from mailroom.errors import InputError
+from mailroom.errors import InputError, SendError
 from mailroom.issue import Issue
 from mailroom.plan import Plan, build_plan, check_plan, fill, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
@@ -49,6 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     one = commands.add_parser("send-one", help="send an issue to one practice address")
     one.add_argument("issue")
     one.add_argument("--to", required=True)
+
+    get = commands.add_parser("get", help="look up one sent email by its id")
+    get.add_argument("id")
     return parser
 
 
@@ -109,6 +112,12 @@ def run_send_one(args: argparse.Namespace) -> int:
 def run(args: argparse.Namespace, run_date: date) -> int:
     if args.command == "send-one":
         return run_send_one(args)
+    if args.command == "get":
+        url, key = settings()
+        with make_client(url, key) as client:
+            email = get_email(client, args.id)
+        print(f"Server status: {email.get('last_event')}, created {email.get('created_at')}")
+        return 0
 
     if args.command == "send":
         return run_send(args, run_date)
@@ -156,4 +165,7 @@ def main(argv: list[str] | None = None) -> None:
     except InputError as error:
         print(error, file=sys.stderr)
         code = 2
+    except SendError as error:
+        print(error, file=sys.stderr)
+        code = 1
     sys.exit(code)
