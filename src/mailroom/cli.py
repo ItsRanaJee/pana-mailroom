@@ -14,6 +14,7 @@ from pathlib import Path
 from mailroom.bulk import SendResult, send_all
 from mailroom.checks import check_issue
 from mailroom.errors import InputError, SendError
+from mailroom.guard import check_call
 from mailroom.issue import Issue
 from mailroom.plan import Plan, PlannedEmail, build_plan, check_plan, fill, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
@@ -37,10 +38,13 @@ def build_parser() -> argparse.ArgumentParser:
     run_date = argparse.ArgumentParser(add_help=False)
     run_date.add_argument("--run-date", type=date.fromisoformat, help="YYYY-MM-DD; default is today")
 
+    people = argparse.ArgumentParser(add_help=False)
+    people.add_argument("--subscribers", default=SUBSCRIBERS, help="the subscriber file to read")
+
     parser = argparse.ArgumentParser(prog="mailroom", description="Check and send the Steep Club newsletter.")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    subscribers = commands.add_parser("subscribers", parents=[run_date], help="count subscribers")
+    subscribers = commands.add_parser("subscribers", parents=[run_date, people], help="count subscribers")
     subscribers.add_argument("--since-days", type=int, help="count who joined in the last N days")
     subscribers.add_argument("--strict", action="store_true", help="stop at the first bad row")
 
@@ -49,10 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser("next-send", parents=[run_date], help="the next send date")
 
+    commands.add_parser("guard", help="for a Claude Code hook: read a tool call on stdin")
+
     check = commands.add_parser("check", help="check an issue against the rules")
     check.add_argument("issue")
 
-    send = commands.add_parser("send", parents=[run_date], help="send an issue to every subscriber")
+    send = commands.add_parser("send", parents=[run_date, people], help="send an issue to every subscriber")
     send.add_argument("issue", nargs="?")
     send.add_argument("--dry-run", action="store_true", help="write outbox/plan.json and send nothing")
     send.add_argument("--from-plan", action="store_true", help="read the plan back and check it again")
@@ -89,7 +95,7 @@ def make_plan(args: argparse.Namespace, run_date: date) -> tuple[Plan | None, li
         found = check_issue(issue)
         if found:
             return None, found
-        subscribers, bad_rows = load_subscribers(SUBSCRIBERS, run_date)
+        subscribers, bad_rows = load_subscribers(args.subscribers, run_date)
         if bad_rows:
             return None, [str(p) for p in bad_rows]
         plan = build_plan(issue, Path(args.issue).stem, subscribers, run_date)
@@ -148,7 +154,19 @@ def run_send_one(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_guard() -> int:
+    """Exit 2 tells Claude Code to stop the tool call and read the reason."""
+    if isinstance(sys.stdin, io.TextIOWrapper):
+        sys.stdin.reconfigure(encoding="utf-8-sig", errors="replace")
+    reasons = check_call(sys.stdin.read())
+    for reason in reasons:
+        print(reason, file=sys.stderr)
+    return 2 if reasons else 0
+
+
 def run(args: argparse.Namespace, run_date: date) -> int:
+    if args.command == "guard":
+        return run_guard()
     if args.command == "send-one":
         return run_send_one(args)
     if args.command == "get":
@@ -170,7 +188,7 @@ def run(args: argparse.Namespace, run_date: date) -> int:
         return report(failed)
 
     if args.command == "subscribers":
-        good, problems = load_subscribers(SUBSCRIBERS, run_date, args.strict)
+        good, problems = load_subscribers(args.subscribers, run_date, args.strict)
         if args.strict and problems:
             return report([str(p) for p in problems])
         if args.since_days is not None:
@@ -202,8 +220,9 @@ def run(args: argparse.Namespace, run_date: date) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
     # The command line is the only place that reads today's date.
     run_date = getattr(args, "run_date", None) or date.today()
