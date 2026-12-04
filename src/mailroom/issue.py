@@ -2,6 +2,8 @@
 
 import re
 
+from mailroom.errors import InputError
+
 LINK = re.compile(r"\]\((https?://[^)\s]+)\)")
 
 
@@ -21,8 +23,13 @@ class Issue:
 
     @classmethod
     def from_file(cls, path: str) -> "Issue":
-        with open(path, encoding="utf-8-sig") as file:
-            return cls(file.read())
+        try:
+            with open(path, encoding="utf-8-sig") as file:
+                return cls(file.read())
+        except FileNotFoundError:
+            raise InputError(f"There is no file at {path}.") from None
+        except UnicodeDecodeError:
+            raise InputError(f"{path} is not a UTF-8 text file.") from None
 
     @property
     def links(self) -> list[str]:

@@ -1,4 +1,8 @@
-"""Reading a subscriber file: outside data goes through the model here."""
+"""Reading a subscriber file: outside data goes through the model here.
+
+Two kinds of trouble. A file we cannot use at all (missing, wrong columns) stops
+everything with InputError. A bad row is reported, and the good rows carry on.
+"""
 
 import csv
 from dataclasses import dataclass
@@ -6,8 +10,11 @@ from datetime import date
 
 from pydantic import ValidationError
 
+from mailroom.errors import InputError
 from mailroom.rules import check_meaning
 from mailroom.subscribers import Subscriber
+
+COLUMNS = ["first_name", "last_name", "email", "group", "joined_on", "consent"]
 
 
 @dataclass
@@ -15,6 +22,9 @@ class Problem:
     row: int
     field: str
     message: str
+
+    def __str__(self) -> str:
+        return f"row {self.row}, {self.field}: {self.message}"
 
 
 @dataclass
@@ -40,10 +50,27 @@ def check_row(number: int, raw: dict[str, str], run_date: date | None) -> RowRes
 
 
 def read_results(path: str, run_date: date | None = None) -> list[RowResult]:
-    with open(path, encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file)
-        return [check_row(reader.line_num, raw, run_date) for raw in reader]
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file)
+            if reader.fieldnames != COLUMNS:
+                raise InputError(f"{path} has the wrong columns; expected {','.join(COLUMNS)}.")
+            return [check_row(reader.line_num, raw, run_date) for raw in reader]
+    except FileNotFoundError:
+        raise InputError(f"There is no file at {path}.") from None
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not a UTF-8 text file.") from None
 
 
-def read_subscribers(path: str) -> list[Subscriber]:
-    return [result.subscriber for result in read_results(path) if result.subscriber is not None]
+def load_subscribers(
+    path: str, run_date: date | None = None, strict: bool = False
+) -> tuple[list[Subscriber], list[Problem]]:
+    good: list[Subscriber] = []
+    problems: list[Problem] = []
+    for result in read_results(path, run_date):
+        if result.subscriber is not None:
+            good.append(result.subscriber)
+        problems.extend(result.problems)
+        if strict and problems:
+            return good, problems[:1]
+    return good, problems

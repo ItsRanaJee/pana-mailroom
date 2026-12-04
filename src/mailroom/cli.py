@@ -1,55 +1,92 @@
-"""The commands. The only module that prints or reads today's date."""
+"""The commands. The only module that prints or reads today's date.
 
+Exit codes: 0 all good, 1 problems were found, 2 the input could not be used.
+"""
+
+import argparse
 import io
 import sys
 from datetime import date
 
 from mailroom.checks import check_issue
+from mailroom.errors import InputError
 from mailroom.issue import Issue
-from mailroom.reader import read_results, read_subscribers
+from mailroom.reader import load_subscribers, read_results
 from mailroom.schedule import next_send
 from mailroom.subscribers import count_by_group, count_joined_since
 
-
-# The command line is the only place that reads today's date.
-def get_run_date(args: list[str]) -> date:
-    if "--run-date" in args:
-        return date.fromisoformat(args[args.index("--run-date") + 1])
-    return date.today()
+SUBSCRIBERS = "data/subscribers.csv"
 
 
-def main() -> None:
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
-    args = sys.argv[1:]
-    command = args[0] if args else ""
+def build_parser() -> argparse.ArgumentParser:
+    run_date = argparse.ArgumentParser(add_help=False)
+    run_date.add_argument("--run-date", type=date.fromisoformat, help="YYYY-MM-DD; default is today")
 
-    if command == "subscribers":
-        subscribers = read_subscribers("data/subscribers.csv")
-        if "--since-days" in args:
-            days = int(args[args.index("--since-days") + 1])
-            print("Joined in the last", days, "days:", count_joined_since(subscribers, get_run_date(args), days))
+    parser = argparse.ArgumentParser(prog="mailroom", description="Check and send the Steep Club newsletter.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    subscribers = commands.add_parser("subscribers", parents=[run_date], help="count subscribers")
+    subscribers.add_argument("--since-days", type=int, help="count who joined in the last N days")
+    subscribers.add_argument("--strict", action="store_true", help="stop at the first bad row")
+
+    imports = commands.add_parser("import", parents=[run_date], help="check a file of new sign-ups")
+    imports.add_argument("file")
+
+    commands.add_parser("next-send", parents=[run_date], help="the next send date")
+
+    check = commands.add_parser("check", help="check an issue against the rules")
+    check.add_argument("issue")
+    return parser
+
+
+def report(lines: list[str]) -> int:
+    for line in lines:
+        print(line)
+    return 1 if lines else 0
+
+
+def run(args: argparse.Namespace, run_date: date) -> int:
+    if args.command == "subscribers":
+        good, problems = load_subscribers(SUBSCRIBERS, run_date, args.strict)
+        if args.strict and problems:
+            return report([str(p) for p in problems])
+        if args.since_days is not None:
+            print("Joined in the last", args.since_days, "days:", count_joined_since(good, run_date, args.since_days))
         else:
-            print("Total:", len(subscribers))
-            for group, count in count_by_group(subscribers).items():
+            print("Total:", len(good))
+            for group, count in count_by_group(good).items():
                 print(f"{group}: {count}")
+        return report([str(p) for p in problems])
 
-    if command == "import":
-        for result in read_results(args[1], get_run_date(args)):
+    if args.command == "import":
+        results = read_results(args.file, run_date)
+        for result in results:
             if result.problems:
                 reasons = "; ".join(f"{p.field}: {p.message}" for p in result.problems)
                 print(f"row {result.row} {result.name}: rejected ({reasons})")
             else:
                 print(f"row {result.row} {result.name}: accepted")
+        return 1 if any(result.problems for result in results) else 0
 
-    if command == "next-send":
-        print("Next send:", next_send(get_run_date(args)))
+    if args.command == "next-send":
+        print("Next send:", next_send(run_date))
+        return 0
 
-    if command == "check":
-        problems = check_issue(Issue.from_file(args[1]))
-        if not problems:
-            print("OK")
-        else:
-            for problem in problems:
-                print(problem)
-            sys.exit(1)
+    problems = check_issue(Issue.from_file(args.issue))
+    if not problems:
+        print("OK")
+    return report(problems)
+
+
+def main(argv: list[str] | None = None) -> None:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+    args = build_parser().parse_args(argv)
+    # The command line is the only place that reads today's date.
+    run_date = getattr(args, "run_date", None) or date.today()
+    try:
+        code = run(args, run_date)
+    except InputError as error:
+        print(error, file=sys.stderr)
+        code = 2
+    sys.exit(code)
