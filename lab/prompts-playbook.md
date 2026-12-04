@@ -1,5 +1,9 @@
 # Mailroom Lab: upgraded prompts
 
+> **Note:** these prompts were drafted before the lab's real practice files arrived.
+> Where they differ (group names, email rules, footer), `data/`, `docs/email-rules.md`
+> and the tests are what Mailroom actually follows.
+
 The upgraded version of every prompt in [mailroom-lab.md](mailroom-lab.md),
 written for **this** project: Python 3.14, uv, Windows, and the practice files
 in [practice-files/](practice-files/).
