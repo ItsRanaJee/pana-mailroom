@@ -90,3 +90,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - Mailroom sends with httpx, not the vendor SDK: we see and handle every status
   ourselves (see docs/sdk-notes.md).
 - Every change goes on a branch and arrives as a pull request.
+- A pull request shows its evidence.

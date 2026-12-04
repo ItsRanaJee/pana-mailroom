@@ -117,3 +117,13 @@ def test_no_greeting_and_no_footer_lists_all_three_problems() -> None:
         "Footer is missing the line that starts \"You're getting this because\".",
         "Footer is missing the line with \"Unsubscribe: {{unsubscribe_url}}\".",
     ]
+
+
+# Rule 6: the preview adds something the subject did not say
+def test_a_preview_that_repeats_the_subject_is_one_problem() -> None:
+    issue = make_issue(preview="the steep club opens monday. Come and see.")
+    assert check_preview(issue) == ["Preview repeats the subject."]
+
+
+def test_a_preview_that_says_something_new_has_no_problems() -> None:
+    assert check_preview(make_issue(preview="Your first box is free.")) == []
