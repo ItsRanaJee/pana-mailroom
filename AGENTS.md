@@ -77,3 +77,4 @@ sections below. If two rules seem to disagree, stop and ask me.
   make a test pass.
 - Subject and preview length count what Python's len() counts.
 - One module per job. Only the commands module prints.
+- Every function has type hints, and pyright must be clean.

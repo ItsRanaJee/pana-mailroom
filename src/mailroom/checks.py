@@ -3,8 +3,8 @@
 SUBJECT_MAX = 50
 
 
-def check_subject(issue_text):
-    problems = []
+def check_subject(issue_text: str) -> list[str]:
+    problems: list[str] = []
     subject = None
     for line in issue_text.splitlines():
         if line.startswith("Subject:"):
@@ -24,8 +24,8 @@ def check_subject(issue_text):
 PREVIEW_MAX = 90
 
 
-def check_preview(issue_text):
-    problems = []
+def check_preview(issue_text: str) -> list[str]:
+    problems: list[str] = []
     preview = None
     for line in issue_text.splitlines():
         if line.startswith("Preview:"):
@@ -40,21 +40,21 @@ def check_preview(issue_text):
     return problems
 
 
-def check_greeting(issue_text):
+def check_greeting(issue_text: str) -> list[str]:
     if "{{first_name}}" in issue_text:
         return []
     return ["Greeting is missing: put {{first_name}} in the body."]
 
 
-def check_links(issue_text):
+def check_links(issue_text: str) -> list[str]:
     count = issue_text.count("](https://") + issue_text.count("](http://")
     if count == 1:
         return []
     return ["Found " + str(count) + " links; expected exactly one."]
 
 
-def check_footer(issue_text):
-    problems = []
+def check_footer(issue_text: str) -> list[str]:
+    problems: list[str] = []
     has_because = False
     has_unsubscribe = False
     for line in issue_text.splitlines():
@@ -69,8 +69,8 @@ def check_footer(issue_text):
     return problems
 
 
-def check_issue(issue_text):
-    problems = []
+def check_issue(issue_text: str) -> list[str]:
+    problems: list[str] = []
     problems = problems + check_subject(issue_text)
     problems = problems + check_preview(issue_text)
     problems = problems + check_greeting(issue_text)

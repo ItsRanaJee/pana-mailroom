@@ -9,13 +9,13 @@ from mailroom.subscribers import count_by_group, count_joined_since, count_subsc
 
 
 # The command line is the only place that reads today's date.
-def get_run_date(args):
+def get_run_date(args: list[str]) -> date:
     if "--run-date" in args:
         return date.fromisoformat(args[args.index("--run-date") + 1])
     return date.today()
 
 
-def main():
+def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) > 1 and sys.argv[1] == "subscribers":
         path = "data/subscribers.csv"
