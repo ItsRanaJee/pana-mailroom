@@ -2,9 +2,11 @@
 
 import csv
 from dataclasses import dataclass
+from datetime import date
 
 from pydantic import ValidationError
 
+from mailroom.rules import check_meaning
 from mailroom.subscribers import Subscriber
 
 
@@ -23,19 +25,24 @@ class RowResult:
     problems: list[Problem]
 
 
-def check_row(number: int, raw: dict[str, str]) -> RowResult:
+def check_row(number: int, raw: dict[str, str], run_date: date | None) -> RowResult:
     name = raw.get("first_name") or "(no name)"
     try:
-        return RowResult(number, name, Subscriber.model_validate(raw), [])
+        subscriber = Subscriber.model_validate(raw)
     except ValidationError as error:
         problems = [Problem(number, str(e["loc"][0]), e["msg"]) for e in error.errors()]
         return RowResult(number, name, None, problems)
+    if run_date is not None:
+        meaning = check_meaning(subscriber, run_date)
+        if meaning:
+            return RowResult(number, name, None, [Problem(number, f, m) for f, m in meaning])
+    return RowResult(number, name, subscriber, [])
 
 
-def read_results(path: str) -> list[RowResult]:
+def read_results(path: str, run_date: date | None = None) -> list[RowResult]:
     with open(path, encoding="utf-8-sig", newline="") as file:
         reader = csv.DictReader(file)
-        return [check_row(reader.line_num, raw) for raw in reader]
+        return [check_row(reader.line_num, raw, run_date) for raw in reader]
 
 
 def read_subscribers(path: str) -> list[Subscriber]:

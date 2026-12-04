@@ -35,7 +35,7 @@ def main() -> None:
                 print(f"{group}: {count}")
 
     if command == "import":
-        for result in read_results(args[1]):
+        for result in read_results(args[1], get_run_date(args)):
             if result.problems:
                 reasons = "; ".join(f"{p.field}: {p.message}" for p in result.problems)
                 print(f"row {result.row} {result.name}: rejected ({reasons})")
