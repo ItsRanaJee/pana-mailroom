@@ -46,10 +46,10 @@ def email_body(to: str, subject: str, text: str) -> dict[str, str]:
     return {"from": SENDER, "to": to, "subject": subject, "text": text}
 
 
-async def send_email_async(client: httpx.AsyncClient, to: str, subject: str, text: str) -> str:
+async def send_email_async(client: httpx.AsyncClient, to: str, subject: str, text: str, key: str) -> str:
     body = email_body(to, subject, text)
     try:
-        response = await client.post("/emails", json=body)
+        response = await client.post("/emails", json=body, headers={"Idempotency-Key": key})
     except httpx.TransportError as error:
         raise no_answer(error, client.base_url) from None
     return check_response(response).json()["id"]
@@ -96,16 +96,23 @@ def no_answer(error: httpx.TransportError, url: httpx.URL) -> SendError:
     return SendError(f"The connection to {url} failed: {error}")
 
 
-def request(client: httpx.Client, method: str, path: str, body: dict[str, str] | None = None) -> httpx.Response:
+def request(
+    client: httpx.Client,
+    method: str,
+    path: str,
+    body: dict[str, str] | None = None,
+    headers: dict[str, str] | None = None,
+) -> httpx.Response:
     try:
-        response = client.request(method, path, json=body)
+        response = client.request(method, path, json=body, headers=headers)
     except httpx.TransportError as error:
         raise no_answer(error, client.base_url) from None
     return check_response(response)
 
 
-def send_email(client: httpx.Client, to: str, subject: str, text: str) -> tuple[int, str]:
-    response = request(client, "POST", "/emails", email_body(to, subject, text))
+def send_email(client: httpx.Client, to: str, subject: str, text: str, key: str | None = None) -> tuple[int, str]:
+    headers = {"Idempotency-Key": key} if key else None
+    response = request(client, "POST", "/emails", email_body(to, subject, text), headers)
     return response.status_code, response.json()["id"]
 
 

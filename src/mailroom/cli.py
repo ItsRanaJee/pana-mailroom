@@ -17,6 +17,7 @@ from mailroom.errors import InputError, SendError
 from mailroom.issue import Issue
 from mailroom.plan import Plan, PlannedEmail, build_plan, check_plan, fill, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
+from mailroom.retry import idempotency_key, with_retry
 from mailroom.schedule import next_send
 from mailroom.sender import get_email, make_async_client, make_client, require_practice_address, send_email, send_email_async, settings
 from mailroom.subscribers import count_by_group, count_joined_since
@@ -97,7 +98,12 @@ async def deliver(plan: Plan, at_once: int, latency: float) -> list[SendResult]:
     async with make_async_client(url, key) as client:
 
         async def send_one(email: PlannedEmail) -> str:
-            return await send_email_async(client, email.to, email.subject, email.text)
+            key = idempotency_key(plan.issue, email.to)
+
+            def log(number: int, wait: float, error: SendError) -> None:
+                print(f"retry {email.to}: try {number} after {wait:.0f}s ({error})", file=sys.stderr)
+
+            return await with_retry(lambda: send_email_async(client, email.to, email.subject, email.text, key), log)
 
         return await send_all(plan.emails, send_one, at_once, latency)
 
@@ -129,7 +135,8 @@ def run_send_one(args: argparse.Namespace) -> int:
         return report(found)
     url, key = settings()
     with make_client(url, key) as client:
-        status, email_id = send_email(client, args.to, issue.subject or "", fill(issue, "there"))
+        key = idempotency_key(Path(args.issue).stem, args.to)
+        status, email_id = send_email(client, args.to, issue.subject or "", fill(issue, "there"), key)
         print(f"Sent: status {status}, id {email_id}")
         email = get_email(client, email_id)
         print(f"Server status: {email.get('last_event')}, created {email.get('created_at')}")

@@ -86,3 +86,6 @@ sections below. If two rules seem to disagree, stop and ask me.
 - The key and the address come from the environment. Sending works only against localhost.
 - Handle each status on purpose. Never retry a 4xx.
 - Send with a limit on how many at once.
+- Retry only what can succeed later, and every send has an idempotency key.
+- Mailroom sends with httpx, not the vendor SDK: we see and handle every status
+  ourselves (see docs/sdk-notes.md).
