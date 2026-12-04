@@ -93,3 +93,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - A pull request shows its evidence.
 - The checks must pass before a merge.
 - Reviewers read REVIEW.md.
+- Undo a bad merge with a revert pull request, then add the test that would have caught it.
