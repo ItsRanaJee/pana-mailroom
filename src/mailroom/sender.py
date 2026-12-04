@@ -30,6 +30,31 @@ def require_practice_address(address: str) -> None:
         raise InputError(refusal(address))
 
 
+def make_async_client(url: str, key: str, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
+    require_local(url)
+    return httpx.AsyncClient(
+        base_url=url,
+        headers={"Authorization": f"Bearer {key}"},
+        transport=transport,
+        trust_env=False,
+        timeout=10,
+    )
+
+
+def email_body(to: str, subject: str, text: str) -> dict[str, str]:
+    require_practice_address(to)
+    return {"from": SENDER, "to": to, "subject": subject, "text": text}
+
+
+async def send_email_async(client: httpx.AsyncClient, to: str, subject: str, text: str) -> str:
+    body = email_body(to, subject, text)
+    try:
+        response = await client.post("/emails", json=body)
+    except httpx.TransportError as error:
+        raise no_answer(error, client.base_url) from None
+    return check_response(response).json()["id"]
+
+
 def make_client(url: str, key: str, transport: httpx.BaseTransport | None = None) -> httpx.Client:
     require_local(url)
     return httpx.Client(
@@ -80,8 +105,7 @@ def request(client: httpx.Client, method: str, path: str, body: dict[str, str] |
 
 
 def send_email(client: httpx.Client, to: str, subject: str, text: str) -> tuple[int, str]:
-    require_practice_address(to)
-    response = request(client, "POST", "/emails", {"from": SENDER, "to": to, "subject": subject, "text": text})
+    response = request(client, "POST", "/emails", email_body(to, subject, text))
     return response.status_code, response.json()["id"]
 
 

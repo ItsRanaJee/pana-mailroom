@@ -4,21 +4,31 @@ Exit codes: 0 all good, 1 problems were found, 2 the input could not be used.
 """
 
 import argparse
+import asyncio
 import io
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
+from mailroom.bulk import SendResult, send_all
 from mailroom.checks import check_issue
 from mailroom.errors import InputError, SendError
 from mailroom.issue import Issue
-from mailroom.plan import Plan, build_plan, check_plan, fill, read_plan, write_plan
+from mailroom.plan import Plan, PlannedEmail, build_plan, check_plan, fill, read_plan, write_plan
 from mailroom.reader import load_subscribers, read_results
 from mailroom.schedule import next_send
-from mailroom.sender import get_email, make_client, require_practice_address, send_email, settings
+from mailroom.sender import get_email, make_async_client, make_client, require_practice_address, send_email, send_email_async, settings
 from mailroom.subscribers import count_by_group, count_joined_since
 
 SUBSCRIBERS = "data/subscribers.csv"
+
+
+def positive(text: str) -> int:
+    number = int(text)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return number
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -45,6 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     send.add_argument("--dry-run", action="store_true", help="write outbox/plan.json and send nothing")
     send.add_argument("--from-plan", action="store_true", help="read the plan back and check it again")
     send.add_argument("--outbox", default="outbox")
+    send.add_argument("--latency", type=float, default=0, help="seconds to wait before each request")
+    send.add_argument("--at-once", type=positive, default=1, help="how many requests may run at once")
 
     one = commands.add_parser("send-one", help="send an issue to one practice address")
     one.add_argument("issue")
@@ -80,6 +92,16 @@ def make_plan(args: argparse.Namespace, run_date: date) -> tuple[Plan | None, li
     return (None, found) if found else (plan, [])
 
 
+async def deliver(plan: Plan, at_once: int, latency: float) -> list[SendResult]:
+    url, key = settings()
+    async with make_async_client(url, key) as client:
+
+        async def send_one(email: PlannedEmail) -> str:
+            return await send_email_async(client, email.to, email.subject, email.text)
+
+        return await send_all(plan.emails, send_one, at_once, latency)
+
+
 def run_send(args: argparse.Namespace, run_date: date) -> int:
     plan, problems = make_plan(args, run_date)
     if plan is None:
@@ -91,7 +113,12 @@ def run_send(args: argparse.Namespace, run_date: date) -> int:
             path = write_plan(plan, args.outbox)
             print(f"Dry run: {len(plan.emails)} emails written to {path}. Nothing was sent.")
         return 0
-    raise InputError("Only --dry-run is built so far.")
+    start = time.perf_counter()
+    results = asyncio.run(deliver(plan, args.at_once, args.latency))
+    seconds = time.perf_counter() - start
+    failed = [r for r in results if r.status == "failed"]
+    print(f"Sent {len(results) - len(failed)} of {len(results)} emails in {seconds:.1f} seconds.")
+    return report([f"failed: {r.to}: {r.error}" for r in failed])
 
 
 def run_send_one(args: argparse.Namespace) -> int:

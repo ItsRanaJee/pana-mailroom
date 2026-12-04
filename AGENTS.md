@@ -85,3 +85,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - JSON read from a file is outside data: it goes through a model too.
 - The key and the address come from the environment. Sending works only against localhost.
 - Handle each status on purpose. Never retry a 4xx.
+- Send with a limit on how many at once.
