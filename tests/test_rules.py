@@ -1,3 +1,4 @@
+from mailroom.issue import Issue
 from mailroom.checks import (
     check_preview,
     check_greeting,
@@ -20,11 +21,11 @@ def make_issue(
     greeting: str = GREETING,
     link: str = LINK,
     footer: str = FOOTER,
-) -> str:
+) -> Issue:
     top = "Subject: The Steep Club opens Monday\n"
     if preview is not None:
         top = top + "Preview: " + preview + "\n"
-    return top + "\n" + greeting + link + "Steep well,\nThe team\n\n" + footer
+    return Issue(top + "\n" + greeting + link + "Steep well,\nThe team\n\n" + footer)
 
 
 # Rule 2: preview
@@ -106,8 +107,7 @@ def test_missing_unsubscribe_line_is_one_problem() -> None:
 
 # The whole issue
 def test_issue_01_has_no_problems() -> None:
-    text = open("issues/issue-01.md", encoding="utf-8").read()
-    assert check_issue(text) == []
+    assert check_issue(Issue.from_file("issues/issue-01.md")) == []
 
 
 def test_no_greeting_and_no_footer_lists_all_three_problems() -> None:

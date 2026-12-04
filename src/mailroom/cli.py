@@ -1,11 +1,13 @@
 """The commands. The only module that prints or reads today's date."""
 
+import io
 import sys
 from datetime import date
 
 from mailroom.checks import check_issue
+from mailroom.issue import Issue
 from mailroom.schedule import next_send
-from mailroom.subscribers import count_by_group, count_joined_since, count_subscribers
+from mailroom.subscribers import count_by_group, count_joined_since, read_subscribers
 
 
 # The command line is the only place that reads today's date.
@@ -16,28 +18,29 @@ def get_run_date(args: list[str]) -> date:
 
 
 def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8")
-    if len(sys.argv) > 1 and sys.argv[1] == "subscribers":
-        path = "data/subscribers.csv"
-        if "--since-days" in sys.argv:
-            days = int(sys.argv[sys.argv.index("--since-days") + 1])
-            run_date = get_run_date(sys.argv)
-            print("Joined in the last", days, "days:", count_joined_since(path, run_date, days))
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+    args = sys.argv[1:]
+    command = args[0] if args else ""
+
+    if command == "subscribers":
+        subscribers = read_subscribers("data/subscribers.csv")
+        if "--since-days" in args:
+            days = int(args[args.index("--since-days") + 1])
+            print("Joined in the last", days, "days:", count_joined_since(subscribers, get_run_date(args), days))
         else:
-            print("Total:", count_subscribers(path))
-            groups = count_by_group(path)
-            for group in groups:
-                print(group + ":", groups[group])
+            print("Total:", len(subscribers))
+            for group, count in count_by_group(subscribers).items():
+                print(f"{group}: {count}")
 
-    if len(sys.argv) > 1 and sys.argv[1] == "next-send":
-        print("Next send:", next_send(get_run_date(sys.argv)))
+    if command == "next-send":
+        print("Next send:", next_send(get_run_date(args)))
 
-    if len(sys.argv) > 1 and sys.argv[1] == "check":
-        issue_text = open(sys.argv[2], encoding="utf-8").read()
-        found = check_issue(issue_text)
-        if len(found) == 0:
+    if command == "check":
+        problems = check_issue(Issue.from_file(args[1]))
+        if not problems:
             print("OK")
         else:
-            for problem in found:
+            for problem in problems:
                 print(problem)
             sys.exit(1)

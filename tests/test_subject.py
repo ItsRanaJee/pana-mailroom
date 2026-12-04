@@ -1,8 +1,9 @@
 from mailroom.checks import check_subject
+from mailroom.issue import Issue
 
 
-def make_issue(subject_line: str) -> str:
-    return subject_line + "\nPreview: A short preview.\n\nHi {{first_name}},\n"
+def make_issue(subject_line: str) -> Issue:
+    return Issue(subject_line + "\nPreview: A short preview.\n\nHi {{first_name}},\n")
 
 
 def test_short_subject_has_no_problems() -> None:
@@ -35,12 +36,11 @@ def test_subject_of_only_spaces_is_empty() -> None:
 
 def test_missing_subject_line_is_one_problem() -> None:
     issue = "Preview: A short preview.\n\nHi {{first_name}},\n"
-    assert check_subject(issue) == ["Subject line is missing."]
+    assert check_subject(Issue(issue)) == ["Subject line is missing."]
 
 
 def test_issue_01_subject_has_no_problems() -> None:
-    text = open("issues/issue-01.md", encoding="utf-8").read()
-    assert check_subject(text) == []
+    assert check_subject(Issue.from_file("issues/issue-01.md")) == []
 
 
 # Length means what Python's len() counts: the thumb and its skin tone are two.

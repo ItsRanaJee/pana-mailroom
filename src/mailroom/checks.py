@@ -1,79 +1,56 @@
 """The rules in docs/email-rules.md."""
 
+from mailroom.issue import Issue
+
 SUBJECT_MAX = 50
-
-
-def check_subject(issue_text: str) -> list[str]:
-    problems: list[str] = []
-    subject = None
-    for line in issue_text.splitlines():
-        if line.startswith("Subject:"):
-            subject = line[len("Subject:"):].strip()
-            break
-    if subject is None:
-        problems.append("Subject line is missing.")
-    elif subject == "":
-        problems.append("Subject is empty.")
-    elif len(subject) > SUBJECT_MAX:
-        problems.append(
-            "Subject is " + str(len(subject)) + " characters; the limit is " + str(SUBJECT_MAX) + "."
-        )
-    return problems
-
-
 PREVIEW_MAX = 90
 
 
-def check_preview(issue_text: str) -> list[str]:
-    problems: list[str] = []
-    preview = None
-    for line in issue_text.splitlines():
-        if line.startswith("Preview:"):
-            preview = line[len("Preview:"):].strip()
-            break
-    if preview is None:
-        problems.append("Preview line is missing.")
-    elif len(preview) > PREVIEW_MAX:
-        problems.append(
-            "Preview is " + str(len(preview)) + " characters; the limit is " + str(PREVIEW_MAX) + "."
-        )
-    return problems
+def check_subject(issue: Issue) -> list[str]:
+    if issue.subject is None:
+        return ["Subject line is missing."]
+    if issue.subject == "":
+        return ["Subject is empty."]
+    if len(issue.subject) > SUBJECT_MAX:
+        return [f"Subject is {len(issue.subject)} characters; the limit is {SUBJECT_MAX}."]
+    return []
 
 
-def check_greeting(issue_text: str) -> list[str]:
-    if "{{first_name}}" in issue_text:
+def check_preview(issue: Issue) -> list[str]:
+    if issue.preview is None:
+        return ["Preview line is missing."]
+    if len(issue.preview) > PREVIEW_MAX:
+        return [f"Preview is {len(issue.preview)} characters; the limit is {PREVIEW_MAX}."]
+    return []
+
+
+def check_greeting(issue: Issue) -> list[str]:
+    if "{{first_name}}" in issue.body:
         return []
     return ["Greeting is missing: put {{first_name}} in the body."]
 
 
-def check_links(issue_text: str) -> list[str]:
-    count = issue_text.count("](https://") + issue_text.count("](http://")
-    if count == 1:
+def check_links(issue: Issue) -> list[str]:
+    if len(issue.links) == 1:
         return []
-    return ["Found " + str(count) + " links; expected exactly one."]
+    return [f"Found {len(issue.links)} links; expected exactly one."]
 
 
-def check_footer(issue_text: str) -> list[str]:
+def check_footer(issue: Issue) -> list[str]:
+    lines = issue.body.splitlines()
     problems: list[str] = []
-    has_because = False
-    has_unsubscribe = False
-    for line in issue_text.splitlines():
-        if line.startswith("You're getting this because"):
-            has_because = True
-        if "Unsubscribe: {{unsubscribe_url}}" in line:
-            has_unsubscribe = True
-    if not has_because:
-        problems.append("Footer is missing the line that starts \"You're getting this because\".")
-    if not has_unsubscribe:
-        problems.append("Footer is missing the line with \"Unsubscribe: {{unsubscribe_url}}\".")
+    if not any(line.startswith("You're getting this because") for line in lines):
+        problems.append('Footer is missing the line that starts "You\'re getting this because".')
+    if not any("Unsubscribe: {{unsubscribe_url}}" in line for line in lines):
+        problems.append('Footer is missing the line with "Unsubscribe: {{unsubscribe_url}}".')
     return problems
 
 
-def check_issue(issue_text: str) -> list[str]:
-    problems: list[str] = []
-    problems = problems + check_subject(issue_text)
-    problems = problems + check_preview(issue_text)
-    problems = problems + check_greeting(issue_text)
-    problems = problems + check_links(issue_text)
-    problems = problems + check_footer(issue_text)
-    return problems
+def check_issue(issue: Issue) -> list[str]:
+    return (
+        check_subject(issue)
+        + check_preview(issue)
+        + check_greeting(issue)
+        + check_links(issue)
+        + check_footer(issue)
+    )

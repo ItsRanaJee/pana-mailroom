@@ -1,40 +1,44 @@
 """Reading and counting subscribers."""
 
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 
-def read_rows(path: str) -> list[list[str]]:
-    file = open(path, encoding="utf-8")
-    text = file.read()
-    file.close()
-    lines = text.splitlines()
-    rows: list[list[str]] = []
+@dataclass
+class Subscriber:
+    first_name: str
+    last_name: str
+    email: str
+    group: str
+    joined_on: date
+    consent: str
+
+    @property
+    def full_name(self) -> str:
+        return self.first_name + " " + self.last_name
+
+
+def read_subscribers(path: str) -> list[Subscriber]:
+    with open(path, encoding="utf-8-sig") as file:
+        lines = file.read().splitlines()
+    subscribers: list[Subscriber] = []
     for line in lines[1:]:
-        if line.strip() != "":
-            rows.append(line.split(","))
-    return rows
+        if line.strip() == "":
+            continue
+        first_name, last_name, email, group, joined_on, consent = line.split(",")
+        subscribers.append(
+            Subscriber(first_name, last_name, email, group, date.fromisoformat(joined_on), consent)
+        )
+    return subscribers
 
 
-def count_subscribers(path: str) -> int:
-    return len(read_rows(path))
-
-
-def count_by_group(path: str) -> dict[str, int]:
+def count_by_group(subscribers: list[Subscriber]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for row in read_rows(path):
-        group = row[3]
-        if group in counts:
-            counts[group] = counts[group] + 1
-        else:
-            counts[group] = 1
+    for subscriber in subscribers:
+        counts[subscriber.group] = counts.get(subscriber.group, 0) + 1
     return counts
 
 
-def count_joined_since(path: str, run_date: date, days: int) -> int:
+def count_joined_since(subscribers: list[Subscriber], run_date: date, days: int) -> int:
     start = run_date - timedelta(days=days)
-    count = 0
-    for row in read_rows(path):
-        joined_on = date.fromisoformat(row[4])
-        if start <= joined_on <= run_date:
-            count = count + 1
-    return count
+    return sum(1 for subscriber in subscribers if start <= subscriber.joined_on <= run_date)
