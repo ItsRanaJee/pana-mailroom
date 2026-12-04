@@ -1,0 +1,10 @@
+# The code that could email the wrong people, or let a bad change through.
+# No classmate is a collaborator yet, so the owner is the code owner, and main
+# does not require an approval. Add the classmate's name here when they join.
+/src/mailroom/sender.py      @ItsRanaJee
+/src/mailroom/sdk_send.py    @ItsRanaJee
+/src/mailroom/bulk.py        @ItsRanaJee
+/src/mailroom/retry.py       @ItsRanaJee
+/src/mailroom/plan.py        @ItsRanaJee
+/src/mailroom/recipients.py  @ItsRanaJee
+/.github/                    @ItsRanaJee

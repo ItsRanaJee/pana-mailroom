@@ -92,3 +92,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - Every change goes on a branch and arrives as a pull request.
 - A pull request shows its evidence.
 - The checks must pass before a merge.
+- Reviewers read REVIEW.md.
