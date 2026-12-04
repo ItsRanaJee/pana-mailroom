@@ -41,3 +41,19 @@ def test_missing_subject_line_is_one_problem():
 def test_issue_01_subject_has_no_problems():
     text = open("issues/issue-01.md", encoding="utf-8").read()
     assert check_subject(text) == []
+
+
+# Length means what Python's len() counts: the thumb and its skin tone are two.
+EMOJI = "\U0001F44D\U0001F3FD"
+
+
+def test_emoji_subject_counts_what_len_counts():
+    assert len(EMOJI + " Thanks for joining") == 21
+    assert check_subject(make_issue("Subject: " + EMOJI + " Thanks for joining")) == []
+
+
+def test_emoji_counts_as_two_characters_against_the_limit():
+    subject = "x" * 49 + EMOJI  # a reader sees 50, len() counts 51
+    assert check_subject(make_issue("Subject: " + subject)) == [
+        "Subject is 51 characters; the limit is 50."
+    ]

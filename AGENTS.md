@@ -60,6 +60,9 @@ sections below. If two rules seem to disagree, stop and ask me.
   that file, and never show me an answer before I have written my prediction.
 - Keep each change small: one step, one idea. If a request would need more than
   one new idea, stop and tell me how you would split it.
+- Exception I made on 2026-12-04, submission day: for Steps 7 to 26 I asked
+  Claude to build without the lesson limit above and without stopping for my
+  predictions, using the lab's sample cases as test cases.
 
 ## Behaviors
 
@@ -72,3 +75,4 @@ sections below. If two rules seem to disagree, stop and ask me.
 - When something breaks, show me the full error before changing anything.
 - I decide the test cases and their answers. Never change an expected answer to
   make a test pass.
+- Subject and preview length count what Python's len() counts.
