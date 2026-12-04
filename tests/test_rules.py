@@ -1,4 +1,4 @@
-from mailroom import (
+from mailroom.checks import (
     check_preview,
     check_greeting,
     check_links,

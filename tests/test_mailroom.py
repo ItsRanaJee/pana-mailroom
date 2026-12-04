@@ -1,6 +1,7 @@
 from datetime import date
 
-from mailroom import count_subscribers, count_by_group, count_joined_since, next_send
+from mailroom.schedule import next_send
+from mailroom.subscribers import count_by_group, count_joined_since, count_subscribers
 
 SUBSCRIBERS = "data/subscribers.csv"
 
